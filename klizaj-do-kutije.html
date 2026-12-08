@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Klizaj do kutije</title>
+<meta name="claude:search" content="Satirična arkadna igrica o predsedničkim izborima u Srbiji 27. decembra: kliziš se po zaleđenom, neposutom putu do biračkog mesta. Biraš Studentsku listu, SNS u bojkot modu ili običnog građanina, izbegavaš rupe, autobuse, kamion putara i crni led, skupljaš glasove, sendviče, pištaljke i džakove soli, a na kraju zaokružuješ smešan glasački listić. Zimska noćna scena odozgo, upravljanje levo-desno sa klizanjem, kao trkačke igre za izbegavanje prepreka.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Rubik:wght@400;500;700&display=swap&subset=latin-ext" rel="stylesheet">
+<style>
+/* VOICE occasion: loud satirical arcade game about a winter election
+   IDEA a night road in December, iced over because nobody salted it, seen from above like a road-sign / weather-alert map
+   PICTURE the canvas road itself: snow banks, billboards, falling snow, a wobbling skater and the obstacles of the campaign
+   COLOUR fixed night palette: deep winter blue, ice cyan, snow white, road-crew orange, alert red
+   TYPE Unbounded 900 for title and big numbers + Rubik for text
+   LAYOUT one screen: slim header with HUD, canvas fills the rest, two big steer buttons under it on touch; overlays for start/end */
+:root{color-scheme:dark;--bg:#0a1a33;--deep:#06101f;--ice:#bfe6ff;--snow:#f4f9ff;--org:#ff8a1f;--red:#e8303a;--mut:#9db3cf}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--snow);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.app{height:100%;max-width:620px;margin:0 auto;display:flex;flex-direction:column;padding:0 12px 12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px 10px;flex-wrap:wrap}
+h1{font:900 clamp(18px,5vw,24px)/1 Unbounded,sans-serif;margin:0;letter-spacing:-.02em}
+h1 span{color:var(--org)}
+.hud{display:flex;gap:14px;align-items:center;font-weight:700;font-size:15px;white-space:nowrap}
+.hud b{font:900 17px Unbounded,sans-serif}
+.lives{letter-spacing:2px;color:var(--red)}
+.prog{height:8px;background:#ffffff1f;border-radius:4px;overflow:hidden;margin:0 4px 8px;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--ice),#fff);border-radius:4px;width:0}
+.wrap{position:relative;flex:1;border-radius:16px;overflow:hidden;background:#24324a;min-height:300px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.msg{position:absolute;left:50%;top:14px;translate:-50% 0;width:max-content;max-width:calc(100% - 24px);background:var(--deep);border:2px solid var(--ice);color:var(--snow);padding:8px 14px;border-radius:12px;font-weight:700;font-size:15px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none;line-height:1.3}
+.msg.on{opacity:1}
+.pw{position:absolute;right:12px;bottom:12px;background:var(--org);color:#1a0f00;font-weight:700;font-size:14px;padding:6px 10px;border-radius:10px;display:none}
+.ov{position:absolute;inset:0;background:#06101fcc;display:grid;place-items:center;padding:16px;overflow:auto}
+.ov[hidden]{display:none}
+.box{width:min(100%,440px);background:var(--snow);color:#0a1a33;border-radius:18px;padding:20px;box-shadow:0 10px 0 #0006}
+.box h2{font:900 clamp(22px,6vw,30px)/1.05 Unbounded,sans-serif;margin:0 0 8px;letter-spacing:-.02em}
+.box p{margin:0 0 12px}
+.teams{display:grid;gap:8px;margin:12px 0}
+.teams button{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid #d3deec;border-radius:12px;padding:10px 12px;font:500 14px/1.3 Rubik,sans-serif;color:#0a1a33;cursor:pointer;min-height:56px}
+.teams button b{display:block;font-size:16px}
+.teams button[aria-pressed=true]{border-color:var(--red);background:#fff2f2}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0a1a33}
+.go{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--red);color:#fff;font:900 17px Unbounded,sans-serif;cursor:pointer;box-shadow:0 5px 0 #8e141b}
+.go:active{translate:0 3px;box-shadow:0 2px 0 #8e141b}
+.sec{width:100%;min-height:48px;margin-top:10px;border:2px solid #0a1a33;border-radius:12px;background:#fff;color:#0a1a33;font:700 15px Rubik,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.big{font:900 clamp(44px,13vw,64px)/1 Unbounded,sans-serif;color:var(--red);letter-spacing:-.03em;margin:4px 0}
+.keys{font-size:13px;color:#4a5d78;margin:10px 0 0}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ctl button{min-height:64px;border-radius:14px;border:0;background:#1c3358;color:var(--snow);font:900 24px Unbounded,sans-serif;touch-action:none;box-shadow:0 4px 0 var(--deep)}
+.ctl button.on{background:var(--org);color:#1a0f00}
+.foot{font-size:13px;color:var(--mut);text-align:center;margin-top:8px}
+.bi{color:var(--snow);font-weight:500;margin:0 0 12px}
+.paper{background:#fbfbf7;color:#111;border-radius:4px;padding:18px 16px;box-shadow:0 10px 0 #0006;position:relative;transition:transform .6s ease-in,opacity .6s}
+.paper.drop{transform:translateY(60vh) scale(.3) rotate(8deg);opacity:0}
+.ph{text-align:center;border-bottom:2px solid #111;padding-bottom:8px}
+.ph b{display:block;font:900 18px Unbounded,sans-serif;letter-spacing:.02em}
+.ph span{font-size:14px}
+.how{font-size:13px;margin:8px 0 10px;color:#333}
+.opts{display:grid;gap:4px}
+.op{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid #ccc;padding:8px 2px;font:15px/1.25 Rubik,sans-serif;color:#111;cursor:pointer;min-height:56px}
+.op small{display:block;color:#555;font-size:13px}
+.op:hover{background:#f0f0ea}
+.nr{position:relative;display:grid;place-items:center;width:44px;height:40px;font:900 18px Unbounded,sans-serif}
+.cir{position:absolute;inset:-6px -8px;width:calc(100% + 16px);height:calc(100% + 12px);fill:none;stroke:#1d4fc4;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:140;stroke-dashoffset:140;transition:stroke-dashoffset .35s ease-out}
+.op[aria-pressed=true] .cir{stroke-dashoffset:0}
+.stamp{position:absolute;right:12px;bottom:-14px;background:#fbfbf7;border:2px solid #c22;color:#c22;font:700 13px Rubik,sans-serif;padding:2px 8px;rotate:-6deg}
+.sum{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:8px;background:#e8f0fa;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-weight:700;font-size:14px}
+@media(max-width:420px){.sum{grid-template-columns:1fr}}
+@media(hover:hover) and (pointer:fine){.ctl{display:none}}
+@media(prefers-reduced-motion:reduce){.msg,.paper,.cir{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Klizaj do kutije <span>27.12</span></h1>
+    <div class="hud"><span id="sc">🗳 <b>0</b></span><span class="lives" id="lv" aria-label="Životi">♥♥♥</span><span id="ds"><b>0</b> m</span></div>
+  </header>
+  <div class="prog"><i id="pg"></i></div>
+  <div class="wrap" id="wrap">
+    <canvas id="cv" aria-label="Zaleđeni put do biračkog mesta"></canvas>
+    <div class="msg" id="msg"></div>
+    <div class="pw" id="pw"></div>
+    <div class="ov" id="ov"></div>
+  </div>
+  <div class="ctl"><button id="bl" aria-label="Levo">←</button><button id="br" aria-label="Desno">→</button></div>
+  <div class="foot">Satirična igrica, nije politička reklama. Do kutije idi oprezno, led je pravi.</div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const GOAL=1500,LIVES=5;
+/* tipovi: good, minus, power, salt, bad, slow, spin */
+const IT={
+ glas:{w:30,h:34},sendvic:{w:38,h:28},pistaljka:{w:34,h:22},so:{w:34,h:38},vino:{w:28,h:34},burek:{w:40,h:30},megafon:{w:38,h:30},
+ bus:{w:74,h:128},rupa:{w:58,h:34},kamion:{w:66,h:100},sator:{w:78,h:62},kamera:{w:40,h:44},plenum:{w:120,h:66},led:{w:100,h:54},kutija:{w:44,h:46}
+};
+const SMET=['U smetu! Putari: „Čistimo od ponedeljka."','Zaglavio si se u smetu. Deda sa prozora ti dobacuje lopatu i savet.','Smet ti je do kolena. Putevi Srbije: „Stanje na putevima je stabilno."'];
+const COMMON={
+ so:['salt',['DŽAK SOLI! Retka vrsta, poslednji put viđen 2019. Grip na 6 sekundi.','Pronašao si so! Putari tvrde da je to njihova, „posuli su je preventivno u džak".','So! Komšinica ju je čuvala za zimnicu, ali demokratija je važnija.']],
+ rupa:['bad',['Rupa u asfaltu. Sanacija obećana 2014, pa 2018, pa 2022.','Rupa je toliko duboka da ima svoju mesnu zajednicu.','U rupi pecaju dva penzionera. Izvinio si se i nastavio.']],
+ kamion:['bad',['Kamion putara. Pauza za doručak od 7 do 15 h. So je u kabini.','Putar: „So je stigla, ali smo čekali da prvo padne sneg. Pa da se otopi."','Udario si u kamion putara. Probudio se i rekao: „Već posipamo, ne vidiš?"']],
+ bus:['bad',['Autobus bez tablica iz tri opštine. Niko ne zna ni ko vozi ni gde ide.','Iz autobusa viču: „Je l\' ovo skup? Gde se deli sendvič?"','Autobus je kliznuo bokom i sad zauzima obe trake. Vozač pije kafu.']],
+ led:['spin',['CRNI LED! Putevi Srbije: „Prohodno uz povećan oprez."','Tri piruete zaredom! Žiri daje 9,5 za umetnički utisak.','Klizanje kao na Olimpijadi, samo bez medalje i sa modricom.']]
+};
+const MODES={
+ st:{name:'Studentska lista',sub:'Stigni do biračkog mesta i skupi što više glasova.',col:'#151515',sc:'#e8303a',goal:'biračkog mesta',icon:'🗳',
+  t:{glas:['good',['Glas! +1. Pumpaj!','+1 glas. Baka sa prozora aplaudira.','+1 glas! Ispao je iz džepa nekog ko je otišao na skijanje. Vratićeš mu.'],1],
+   pistaljka:['power',['PIŠTALJKA! 4 sekunde zviždiš i sve se sklanja.','Pištaljka! Psi u celoj ulici zavijaju u znak podrške.']],
+   sendvic:['minus',['Uzeo si sendvič. Tabloidi već kucaju naslov. −1','Sendvič! Bio je sa paštetom i sa porukom. −1']],
+   sator:['bad',['Šator iz Ćacilenda. Unutra neko i dalje „hoće da uči".','Udario si u šator. Iznutra: „Nije zatvoreno, ovo je kampanja!"']],
+   kamera:['bad',['Kamera tabloida: „BLOKADER PAO NA LED, SAM SE GURNUO!"','Kamera tabloida! Pre nego što si ustao, već je bio specijal od 3 sata.']],
+   plenum:['slow',['Plenum! Glasanje o tome da li da se kliziš traje 9 sati.','Plenum odlučuje: kliziš levo ili desno. Usvojeno je „pravo", posle 4 sata.']]},
+  w:{glas:7,pistaljka:1.4,sendvic:1.6,so:2,rupa:2.4,kamion:1.2,bus:1.4,led:2,sator:1.2,kamera:1.2,plenum:1},
+  win:'Stigao si do biračkog mesta! Plenum je 6 sati glasao i jednoglasno zaključio da si bio odličan.',
+  lose:'Pet padova. Tabloidi: „BLOKADER SAM SEBE OBORIO!" Ortoped: „Pumpaj, ali polako."'},
+ sns:{name:'SNS, bojkot mod',sub:'Stigni do Ćacilenda, a da slučajno ne glasaš. Skupljaj sendviče.',col:'#173f8f',sc:'#ffffff',goal:'Ćacilenda',icon:'🥪',
+  t:{sendvic:['good',['+1 sendvič. Pašteta, hleb i stabilnost.','+1 sendvič. Ovaj ima i kiseli krastavac. Elita!','+1 sendvič. Ćaci je sit, ćaci je srećan.'],1],
+   megafon:['power',['„FARSA!" Megafon odbija sve oko tebe 4 sekunde.','Megafon! Viknuo si „FARSA!" tako glasno da se led sam otopio.']],
+   kutija:['bad',['Umalo si glasao! To bi značilo da priznaješ izbore.','Glasačka kutija! Skočio si u stranu kao da je studentski plenum.']],
+   pistaljka:['bad',['Studentska pištaljka ti zviždi pravo u uvo.','Pištaljka! Zvoni ti u ušima još od prošle godine.']],
+   plenum:['slow',['Zalutao si na plenum. Pitaju te kakav je tvoj predlog.','Plenum te pozvao da kažeš svoje mišljenje. Panika. Niko ti to nikad nije tražio.']]},
+  w:{sendvic:7,megafon:1.4,so:2,rupa:2.4,kamion:1.2,bus:1,led:2,kutija:2.2,pistaljka:1.2,plenum:1},
+  win:'Stigao si do Ćacilenda bez ijednog glasa. Bojkot uspešan, a glavni odbor jednoglasno kaže: farsa.',
+  lose:'Pet padova na ledu. Saopštenje: „Led je organizovala strana služba."'},
+ gr:{name:'Običan građanin',sub:'Samo hoćeš da glasaš i kupiš burek, a da ne slomiš kuk.',col:'#2f8a4a',sc:'#ffc72c',goal:'biračkog mesta i pekare',icon:'🥐',
+  t:{burek:['good',['Burek sa sirom! +1. Masnoća daje grip.','+1 burek. Pekar kaže: „Za izbore, gratis jogurt."'],1],
+   glas:['good',['Listić! +1. Imaš pravo glasa i pravo na pad.','+1. Komšija ti je doviknuo: „Ne zaboravi ličnu!"'],1],
+   vino:['power',['Kuvano vino. 4 sekunde ti ništa ne može.','Kuvano vino! Odjednom ti se led čini kao parket.']],
+   kamera:['bad',['Anketar televizije: „Za koga ćete glasati?" Ukočio si se i pao.','Kamera jutarnjeg programa. Sad si „građanin koji se snalazi".']],
+   plenum:['slow',['Ispred zgrade je kućni savet. Sastanak o soli traje do proleća.','Kućni savet glasa ko će da kupi so. Niko. Usvojeno.']]},
+  w:{burek:5,glas:3,vino:1.4,so:2.2,rupa:2.4,kamion:1.2,bus:1.4,led:2.2,kamera:1.2,plenum:1},
+  win:'Stigao si i burek je još topao. Kuk je ceo. Ostalo je još samo jedno.',
+  lose:'Ortopedija te pozdravlja. Ne brini, ima kućno glasanje.'}
+};
+const pick=a=>Array.isArray(a)?a[Math.floor(Math.random()*a.length)]:a;
+/* listić: [tekst, podtekst, reakcija] */
+const BALLOT={
+ main:{title:'GLASAČKI LISTIĆ',sub:'za izbor predsednika Republike, 27. decembar 2026.',how:'Glasa se zaokruživanjem rednog broja ispred kandidata. Zaokružuje se samo jedan.',
+  opts:[
+   ['Kandidat Studentske liste','„Studenti ponovo pobeđuju"','Glas je u kutiji. Negde u daljini, tiho, zapištala je pištaljka.'],
+   ['Kandidat SPS-a','jedini iz stare vlasti koji je izašao','Glas je u kutiji. Iz obližnje kafane neko je zapevao od sreće.'],
+   ['SNS','(nema kandidata, ostavljen je papir na kome piše FARSA)','Zaokružio si prazno mesto. Komisija se pogledala i rekla: „Pa… farsa."'],
+   ['Džak soli','nezavisni kandidat, prvi koji je zaista izašao na teren','Džak soli dobija tvoj glas! Prvi put da je neko u ovoj zemlji glasao za nešto što stvarno radi na putu.'],
+   ['Putar koji je posuo tvoju ulicu','ime nepoznato, viđen jednom 2019.','Kandidat nije pronađen. Komisija ga traži od 2019. Ako ga vidiš, javi.'],
+   ['Burek sa sirom','koalicija „Jogurt i pekara"','Burek osvaja tvoj glas. Pekari u celoj Srbiji slave, a jogurt traži ministarsko mesto.']
+  ]},
+ sns:{title:'ANKETA ĆACILENDA',sub:'unutrašnje glasanje, strogo poverljivo, posle sendviča',how:'Zaokruži jedno. Ili sve. Ovde se ne broji.',
+  opts:[
+   ['Farsa','klasika','Usvojeno! „Farsa" pobeđuje sa 100%. Kao i uvek.'],
+   ['Velika farsa','za one koji su ozbiljni','Usvojeno! Glavni odbor aplaudira 14 minuta.'],
+   ['Najveća farsa u istoriji Evrope','za one koji su jako ozbiljni','Usvojeno! Saopštenje je već poslato na 47 televizija.'],
+   ['Sendvič sa paštetom','apolitično','Sendvič pobeđuje. Najiskrenije glasanje večeri.'],
+   ['Ipak izađi na prave izbore','sitnim slovima, skoro nevidljivo','Ovaj listić si ubacio u PRAVU glasačku kutiju. Čestitamo, upravo si izašao na izbore. Ćaci ćuti.']
+  ]}
+};
+let mode='st',best={};
+const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+function fit(){const r=$('wrap').getBoundingClientRect();W=r.width;H=r.height;DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+const ro=new ResizeObserver(fit);ro.observe($('wrap'));fit();
+const bank=()=>Math.max(30,W*.12);
+let G;const keys={l:0,r:0};
+function fresh(run){
+ G={run,x:W/2,vx:0,dist:0,score:0,lives:LIVES,inv:0,salt:0,slow:0,spin:0,hurt:0,ang:0,scroll:0,next:200,ents:[],t:0};
+ if(!run){[['glas',.3,.25],['bus',.7,.12],['led',.45,.5],['so',.25,.62],['rupa',.68,.45]].forEach(([k,x,y])=>{const m=MODES[mode];let kk=m.t[k]||COMMON[k]?k:(k==='glas'?Object.keys(m.t)[0]:k);G.ents.push(mk(kk,bank()+(W-2*bank())*x,H*y))})}
+}
+const snow=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.2,s:.4+Math.random()*.8}));
+function rule(k){return MODES[mode].t[k]||COMMON[k]}
+function mk(k,x,y){const s=IT[k];return{k,x,y,w:s.w,h:s.h,hit:0}}
+function spawn(){
+ const w=MODES[mode].w,ks=Object.keys(w),tot=ks.reduce((a,k)=>a+w[k],0);let r=Math.random()*tot,k=ks[0];
+ for(const kk of ks){r-=w[kk];if(r<=0){k=kk;break}}
+ const s=IT[k],b=bank()+8,x=b+s.w/2+Math.random()*Math.max(1,W-2*b-s.w);
+ G.ents.push(mk(k,x,-s.h));
+}
+let mt;function say(t){const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(mt);mt=setTimeout(()=>m.classList.remove('on'),2300)}
+function hud(){
+ $('sc').innerHTML=`${MODES[mode].icon} <b>${G.score}</b>`;$('lv').textContent='♥'.repeat(G.lives)+'♡'.repeat(LIVES-G.lives);
+ $('ds').innerHTML=`<b>${Math.round(Math.max(0,GOAL-G.dist))}</b> m`;$('pg').style.width=Math.min(100,G.dist/GOAL*100)+'%';
+ const p=$('pw');if(G.inv>0||G.salt>0){p.style.display='block';p.textContent=G.inv>0?'Neranjiv '+G.inv.toFixed(1)+' s':'So na cipelama '+G.salt.toFixed(1)+' s'}else p.style.display='none';
+}
+const PY=()=>H*.8;
+function update(dt){
+ G.t+=dt;
+ const sp=G.run?(200+G.dist*.04)*(G.slow>0?.45:1):60;
+ G.scroll+=sp*dt;
+ snow.forEach(f=>{f.y+=(f.s*.25+sp/H*.9)*dt;f.x+=Math.sin(G.t+f.y*6)*.0006;if(f.y>1){f.y=0;f.x=Math.random()}});
+ if(!G.run)return;
+ G.dist+=sp*dt/8;
+ let dir=(keys.r-keys.l);if(G.spin>0)dir=0;
+ const grip=G.salt>0?1:.55;
+ G.vx+=dir*1200*grip*dt;G.vx-=G.vx*(G.salt>0?7:1.8)*dt;G.vx=Math.max(-380,Math.min(380,G.vx));
+ G.x+=G.vx*dt;
+ const b=bank();
+ if(G.x<b+14){G.x=b+14;G.vx=Math.abs(G.vx)*.45;if(G.t-(G.sm||0)>3){G.sm=G.t;say(pick(SMET))}}
+ if(G.x>W-b-14){G.x=W-b-14;G.vx=-Math.abs(G.vx)*.45;if(G.t-(G.sm||0)>3){G.sm=G.t;say(pick(SMET))}}
+ ['inv','salt','slow','spin','hurt'].forEach(k=>G[k]=Math.max(0,G[k]-dt));
+ G.ang=G.spin>0?G.ang+dt*14:G.vx/900;
+ G.next-=sp*dt;if(G.next<=0){spawn();G.next=190+Math.random()*150-Math.min(50,G.dist*.02)}
+ const px=G.x,py=PY();
+ for(const e of G.ents){
+  e.y+=sp*dt;if(e.hit)continue;
+  const tp=rule(e.k)[0],soft=tp==='bad'||tp==='spin'?-6:10;
+  if(Math.abs(e.x-px)<e.w/2+soft&&Math.abs(e.y-py)<e.h/2+soft+4){
+   const [t,ms,pts]=rule(e.k),m=pick(ms);
+   if((t==='bad'||t==='spin')&&G.hurt>0)continue;
+   e.hit=1;
+   if(t==='good'){G.score+=pts||1;e.gone=1;say(m)}
+   else if(t==='minus'){G.score=Math.max(0,G.score-1);e.gone=1;say(m)}
+   else if(t==='power'){G.inv=4;e.gone=1;say(m)}
+   else if(t==='salt'){G.salt=6;e.gone=1;say(m)}
+   else if(t==='slow'){G.slow=1.2;say(m)}
+   else if(t==='spin'){if(G.inv>0||G.salt>0){say('Prešao si led kao da je posut. Nije.')}else{G.spin=.6;G.vx+=(Math.random()<.5?-1:1)*220;say(m)}}
+   else if(t==='bad'){if(G.inv>0){e.gone=1;say(pick(['Odbijeno! Skloni se, idem da glasam!','Prošao si kroz to kao kroz kontramiting.','Odbijeno! Čak se ni modrica nije usudila.']))}else{G.lives--;G.hurt=1.4;G.spin=.4;G.vx*=-.5;say(m);if(G.lives<=0){end(false);return}}}
+  }
+ }
+ G.ents=G.ents.filter(e=>!e.gone&&e.y<H+150);
+ if(G.dist>=GOAL)end(true);
+ hud();
+}
+/* ===== crtanje ===== */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function lbl(t,x,y,c='#fff',bg='#0a1a33'){ctx.font='700 13px Rubik,sans-serif';const w=ctx.measureText(t).width+10;ctx.fillStyle=bg;rr(x-w/2,y-9,w,18,5);ctx.fill();ctx.fillStyle=c;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+1)}
+const D={
+ glas(){ctx.fillStyle='#fff';rr(-13,-16,26,32,3);ctx.fill();ctx.strokeStyle='#0a1a33';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#e8303a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,-2);ctx.lineTo(-1,4);ctx.lineTo(7,-8);ctx.stroke();ctx.fillStyle='#9db3cf';ctx.fillRect(-8,8,16,2)},
+ sendvic(){ctx.fillStyle='#e9b46a';rr(-19,-13,38,10,5);ctx.fill();ctx.fillStyle='#7cc46a';ctx.fillRect(-18,-4,36,4);ctx.fillStyle='#e7869a';ctx.fillRect(-17,0,34,4);ctx.fillStyle='#d9a259';rr(-19,4,38,9,4);ctx.fill()},
+ pistaljka(){ctx.fillStyle='#d7dde6';rr(-16,-8,22,16,8);ctx.fill();ctx.fillRect(2,-8,14,8);ctx.fillStyle='#0a1a33';ctx.beginPath();ctx.arc(-6,0,3,0,7);ctx.fill();ctx.strokeStyle='#e8303a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(-12,-10,6,0,7);ctx.stroke()},
+ so(){ctx.fillStyle='#fff';rr(-15,-17,30,34,6);ctx.fill();ctx.fillStyle='#ff8a1f';ctx.fillRect(-15,-6,30,12);ctx.fillStyle='#1a0f00';ctx.font='900 11px Unbounded,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('SO',0,1)},
+ vino(){ctx.fillStyle='#fff';rr(-12,-14,22,28,4);ctx.fill();ctx.fillStyle='#8e1b3a';ctx.fillRect(-10,-10,18,8);ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(11,0,6,-1.5,1.5);ctx.stroke();ctx.strokeStyle='#ffffff99';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-18);ctx.quadraticCurveTo(0,-24,-2,-30);ctx.stroke()},
+ burek(){ctx.fillStyle='#e2a550';ctx.beginPath();ctx.ellipse(0,0,20,14,0,0,7);ctx.fill();ctx.strokeStyle='#b97a2c';ctx.lineWidth=2;for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,5+i*5,.3,2.6);ctx.stroke()}},
+ megafon(){ctx.fillStyle='#e8303a';ctx.beginPath();ctx.moveTo(-14,-5);ctx.lineTo(14,-14);ctx.lineTo(14,14);ctx.lineTo(-14,5);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-19,-6,7,12);ctx.fillStyle='#173f8f';ctx.fillRect(-8,6,6,10)},
+ bus(e){ctx.fillStyle='#0004';rr(-33,-58,74,128,10);ctx.fill();ctx.fillStyle='#e9eef5';rr(-37,-64,74,128,10);ctx.fill();ctx.fillStyle='#173f8f';ctx.fillRect(-37,-10,74,8);ctx.fillStyle='#5b7aa8';rr(-30,40,60,18,4);ctx.fill();for(let i=0;i<4;i++){ctx.fillStyle='#b9c9de';rr(-30,-54+i*11,60,7,3);ctx.fill()}lbl('BUS ZA SKUP',0,16,'#fff','#173f8f')},
+ rupa(){ctx.fillStyle='#1b2333';ctx.beginPath();ctx.ellipse(0,0,29,17,0,0,7);ctx.fill();ctx.fillStyle='#4b5a73';ctx.beginPath();ctx.ellipse(-3,-4,22,10,0,0,7);ctx.fill();ctx.fillStyle='#10161f';ctx.beginPath();ctx.ellipse(2,2,18,9,0,0,7);ctx.fill()},
+ kamion(e){ctx.fillStyle='#0004';rr(-29,-44,66,100,8);ctx.fill();ctx.fillStyle='#ff8a1f';rr(-33,-50,66,100,8);ctx.fill();ctx.fillStyle='#d26a0c';rr(-28,-16,56,60,4);ctx.fill();ctx.fillStyle='#ffd27a';rr(-26,-44,52,20,4);ctx.fill();ctx.fillStyle='#fff';ctx.font='700 14px Rubik';ctx.textAlign='center';ctx.fillText('Zzz',18+Math.sin(G.t*3)*3,-60);lbl('PUTARI',0,14,'#1a0f00','#ffd27a')},
+ sator(){ctx.fillStyle='#0003';ctx.beginPath();ctx.moveTo(-36,30);ctx.lineTo(4,-26);ctx.lineTo(44,30);ctx.fill();ctx.fillStyle='#3d7a4d';ctx.beginPath();ctx.moveTo(-39,26);ctx.lineTo(0,-31);ctx.lineTo(39,26);ctx.fill();ctx.fillStyle='#2a5a37';ctx.beginPath();ctx.moveTo(0,-31);ctx.lineTo(39,26);ctx.lineTo(8,26);ctx.fill();ctx.fillStyle='#14281a';ctx.beginPath();ctx.moveTo(-8,26);ctx.lineTo(0,4);ctx.lineTo(8,26);ctx.fill();lbl('ĆACILEND',0,40,'#fff','#2a5a37')},
+ kamera(){ctx.strokeStyle='#ccd6e3';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-14,22);ctx.moveTo(0,0);ctx.lineTo(14,22);ctx.moveTo(0,0);ctx.lineTo(0,24);ctx.stroke();ctx.fillStyle='#222';rr(-16,-18,30,18,4);ctx.fill();ctx.fillStyle='#e8303a';ctx.beginPath();ctx.arc(10,-14,3,0,7);ctx.fill();ctx.fillStyle='#555';ctx.fillRect(14,-14,8,10)},
+ plenum(){ctx.fillStyle='#ffffff14';ctx.beginPath();ctx.ellipse(0,0,60,33,0,0,7);ctx.fill();for(let i=0;i<10;i++){const a=i/10*6.283;ctx.fillStyle=['#e8303a','#151515','#ffc72c','#3d6fd6'][i%4];ctx.beginPath();ctx.arc(Math.cos(a)*46,Math.sin(a)*22,7,0,7);ctx.fill();ctx.fillStyle='#f1c9a5';ctx.beginPath();ctx.arc(Math.cos(a)*46,Math.sin(a)*22-6,5,0,7);ctx.fill()}lbl('PLENUM',0,0,'#0a1a33','#fff')},
+ led(){const g=ctx.createLinearGradient(-50,-27,50,27);g.addColorStop(0,'#14203a');g.addColorStop(.5,'#3d5578');g.addColorStop(1,'#14203a');ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,50,27,0,0,7);ctx.fill();ctx.strokeStyle='#bfe6ff88';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-30,-8);ctx.lineTo(10,-14);ctx.moveTo(-10,10);ctx.lineTo(30,4);ctx.stroke();lbl('CRNI LED',0,0,'#bfe6ff','#06101f')},
+ kutija(){ctx.fillStyle='#0003';rr(-18,-19,44,46,4);ctx.fill();ctx.fillStyle='#fff';rr(-22,-23,44,46,4);ctx.fill();ctx.fillStyle='#0a1a33';ctx.fillRect(-12,-16,24,4);ctx.fillStyle='#e8303a';ctx.fillRect(-22,6,44,6);ctx.fillStyle='#173f8f';ctx.fillRect(-22,12,44,5)}
+};
+const SIGNS=['FARSA!','PUMPAJ','POSIPAMO OD PONEDELJKA','27.12','SAMO POLAKO','SO JE NA PUTU*','*U MAGACINU'];
+function drawRoad(){
+ const b=bank();
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a3850');g.addColorStop(1,'#33445f');ctx.fillStyle=g;ctx.fillRect(b,0,W-2*b,H);
+ /* sjaj leda */
+ ctx.save();ctx.beginPath();ctx.rect(b,0,W-2*b,H);ctx.clip();
+ for(let i=0;i<7;i++){const y=((i*170+G.scroll*1)%(H+340))-170;ctx.fillStyle='#bfe6ff12';ctx.beginPath();ctx.ellipse(b+(W-2*b)*((i*37%10)/10),y,90,26,-.3,0,7);ctx.fill()}
+ ctx.strokeStyle='#e9eef599';ctx.lineWidth=4;ctx.setLineDash([26,30]);ctx.lineDashOffset=-G.scroll;ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+ ctx.restore();
+ /* smetovi */
+ for(const s of[0,1]){const x0=s?W-b:0;ctx.fillStyle='#e8f1fb';ctx.fillRect(x0,0,b,H);
+  ctx.fillStyle='#c4d5ea';const ex=s?W-b:b;for(let y=-40;y<H+40;y+=34){const yy=y+(G.scroll%34);ctx.beginPath();ctx.arc(ex,yy,12+((y/34|0)%3)*3,0,7);ctx.fill()}}
+ /* bandere i bilbordi */
+ for(let i=0;i<6;i++){const y=((i*260+G.scroll)%(6*260))-200;const s=i%2;const x=s?W-b/2:b/2;
+  if(i%3===0){const t=SIGNS[(i+Math.floor(G.scroll/1560)*2)%SIGNS.length];ctx.save();ctx.translate(x,y);ctx.rotate(s?Math.PI/2:-Math.PI/2);ctx.fillStyle='#0a1a33';ctx.font='900 12px Unbounded,sans-serif';const w=Math.min(ctx.measureText(t).width+16,180);ctx.fillStyle=s?'#e8303a':'#173f8f';rr(-w/2,-12,w,24,3);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,0,1,w-10);ctx.restore()}
+  else{ctx.fillStyle='#55657e';ctx.fillRect(x-2,y-30,4,30);ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(x,y-32,5,0,7);ctx.fill();ctx.fillStyle='#ffe9a822';ctx.beginPath();ctx.arc(x,y-32,22,0,7);ctx.fill()}}
+}
+function drawPlayer(){
+ const m=MODES[mode],x=G.x,y=PY();
+ ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(x+4,y+20,18,7,0,0,7);ctx.fill();
+ ctx.save();ctx.translate(x,y);ctx.rotate(G.ang);
+ if(G.hurt>0&&Math.floor(G.hurt*12)%2)ctx.globalAlpha=.4;
+ if(G.inv>0){ctx.strokeStyle='#ff8a1f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,30+Math.sin(G.t*12)*3,0,7);ctx.stroke()}
+ const wob=Math.sin(G.t*9)*.25+G.vx/600;
+ ctx.strokeStyle=m.col;ctx.lineWidth=7;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-8,-2);ctx.lineTo(-26,-10+wob*20);ctx.moveTo(8,-2);ctx.lineTo(26,-10-wob*20);ctx.stroke();
+ ctx.strokeStyle='#1f2a3a';ctx.beginPath();ctx.moveTo(-6,10);ctx.lineTo(-10,22);ctx.moveTo(6,10);ctx.lineTo(10,22);ctx.stroke();
+ ctx.fillStyle=m.col;ctx.beginPath();ctx.ellipse(0,2,13,15,0,0,7);ctx.fill();
+ ctx.fillStyle=m.sc;ctx.fillRect(-11,-10,22,6);ctx.fillRect(4,-6,5,12);
+ ctx.fillStyle='#f1c9a5';ctx.beginPath();ctx.arc(0,-17,9,0,7);ctx.fill();
+ ctx.fillStyle=m.sc==='#ffffff'?'#e8303a':m.sc;ctx.beginPath();ctx.arc(0,-20,9,Math.PI,0);ctx.fill();ctx.beginPath();ctx.arc(0,-30,3.5,0,7);ctx.fill();
+ ctx.restore();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);drawRoad();
+ const order=G.ents.slice().sort((a,b)=>a.y-b.y);
+ for(const e of order){ctx.save();ctx.translate(e.x,e.y);if(e.hit&&rule(e.k)[0]==='bad')ctx.globalAlpha=.5;D[e.k](e);ctx.restore()}
+ drawPlayer();
+ ctx.fillStyle='#fff';snow.forEach(f=>{ctx.globalAlpha=.75;ctx.beginPath();ctx.arc(f.x*W,f.y*H,f.r,0,7);ctx.fill()});ctx.globalAlpha=1;
+ if(G.run&&GOAL-G.dist<120){const y=PY()-(GOAL-G.dist)*8-60;ctx.fillStyle='#fff';rr(W/2-90,y-30,180,52,8);ctx.fill();ctx.fillStyle='#0a1a33';ctx.font='900 13px Unbounded,sans-serif';ctx.textAlign='center';ctx.fillText(mode==='sns'?'ĆACILEND':'BIRAČKO MESTO',W/2,y-4);ctx.fillStyle='#e8303a';ctx.fillRect(W/2-90,y+12,180,10)}
+}
+let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(W>0){update(dt);draw()}requestAnimationFrame(loop)}
+/* ===== ekrani ===== */
+function startScreen(){
+ const ov=$('ov');ov.hidden=false;
+ ov.innerHTML=`<div class="box"><h2>Klizaj do kutije</h2><p>Izbori su 27. decembra, putevi su zaleđeni, a putari nisu posuli ni zrno soli. Izaberi ekipu i stigni do cilja na ${GOAL} metara. Imaš pet života, a na kraju te čeka glasački listić.</p>
+ <div class="teams">${Object.entries(MODES).map(([k,m])=>`<button data-m="${k}" aria-pressed="${k===mode}"><span class="sw" style="background:${m.col};box-shadow:0 0 0 2px #0a1a33, inset 0 -10px 0 ${m.sc}"></span><span><b>${m.name}</b>${m.sub}</span></button>`).join('')}</div>
+ <button class="go" id="go">Kreni na led</button>
+ <p class="keys">Upravljaš strelicama ili tasterima A i D, a na telefonu dugmićima ispod puta. Sve kliže, pa kreći ranije. Džak soli ti daje grip.${best[mode]?` Rekord za ovu ekipu: ${best[mode]}.`:''}</p></div>`;
+ ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;fresh(false);startScreen()});
+ $('go').onclick=()=>{ov.hidden=true;fresh(true);hud();say(mode==='sns'?'Bojkot počinje! Ne prilazi kutijama.':'Polako… led je svuda. Srećno!')};
+ $('go').focus({preventScroll:true});
+}
+let WON=false;
+function end(won){
+ G.run=false;WON=won;const m=MODES[mode];const s=G.score;if(won&&(!best[mode]||s>best[mode]))best[mode]=s;
+ if(won){ballot();return}
+ const ov=$('ov');ov.hidden=false;
+ ov.innerHTML=`<div class="box"><h2>Pao si na ledu</h2><div class="big">${s} ${m.icon}</div><p>${m.lose}</p>
+ <p style="font-size:14px;color:#4a5d78">Pređeno ${Math.round(Math.min(G.dist,GOAL))} od ${GOAL} m</p>
+ <button class="go" id="kg">${mode==='sns'?'Ipak popuni anketu iz šatora':'Ipak glasaj: kućno glasanje'}</button><button class="sec" id="again">Još jednom</button><button class="sec" id="tm">Promeni ekipu</button></div>`;
+ $('kg').onclick=ballot;
+ $('again').onclick=()=>{ov.hidden=true;fresh(true);hud()};
+ $('tm').onclick=()=>{fresh(false);startScreen()};
+}
+const CIRC='<svg class="cir" viewBox="0 0 60 50" aria-hidden="true"><path d="M33 6C14 4 4 14 6 27s18 19 32 16 18-15 13-27S32 2 20 8"/></svg>';
+function ballot(){
+ const b=mode==='sns'?BALLOT.sns:BALLOT.main,ov=$('ov'),sel=new Set();
+ ov.hidden=false;
+ const intro=WON?(mode==='sns'?MODES.sns.win+' Ipak, u šatoru ti daju papir.':MODES[mode].win+' Komisija ti daje listić. Sada ozbiljno.')
+  :(mode==='sns'?'Ćaci su ti doneli anketu u šator, uz čaj i sendvič.':'Komisija za kućno glasanje je stigla do tebe. Jedan član se okliznuo na stepeništu, ali je dobro.');
+ ov.innerHTML=`<div style="width:min(100%,440px)"><p class="bi">${intro}</p>
+ <div class="paper" id="paper"><div class="ph"><b>${b.title}</b><span>${b.sub}</span></div><p class="how">${b.how}</p>
+ <div class="opts">${b.opts.map((o,i)=>`<button class="op" data-i="${i}" aria-pressed="false"><span class="nr">${i+1}${CIRC}</span><span><b>${o[0]}</b><small>${o[1]}</small></span></button>`).join('')}</div>
+ <div class="stamp">${mode==='sns'?'ŠATOR BR. 1':'BM 27/12'}</div></div>
+ <button class="go" id="cast" style="margin-top:14px">Presavij i ubaci u kutiju</button></div>`;
+ ov.scrollTop=0;
+ ov.querySelectorAll('.op').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.i;
+  if(sel.has(i)){say(mode==='sns'?'U Ćacilendu se ništa ne poništava. Ali ajde.':'Listić se ne ispravlja! …ali neka, niko nije video.');sel.delete(i)}else sel.add(i);
+  btn.setAttribute('aria-pressed',sel.has(i));
+  if(sel.size===2&&mode!=='sns')say('Pazi, zaokružio si dva. Komisija već pravi grimasu.')});
+ $('cast').onclick=()=>{const p=$('paper');p.classList.add('drop');$('cast').disabled=true;setTimeout(()=>final(b,[...sel]),650)};
+}
+function final(b,sel){
+ const m=MODES[mode],ov=$('ov');let head,txt;
+ if(!sel.length){head='Prazan listić';txt='Ubacio si prazan listić. Komisija ga je uramila i okačila u holu: „Savremena umetnost, 2026."'}
+ else if(sel.length>1){head=mode==='sns'?'Usvojeno sve':'Nevažeći listić';txt=mode==='sns'?'Zaokružio si više farsi odjednom. U Ćacilendu to nije greška, to je program.':`Zaokružio si ${sel.length} ${sel.length<5?'opcije':'opcija'}. Listić je nevažeći, ali je komisija rekla da su krugovi baš lepi.`}
+ else{head=mode==='sns'&&sel[0]===4?'Ups, izašao si na izbore':'Glas je u kutiji!';txt=b.opts[sel[0]][2]}
+ const choice=sel.length===1?b.opts[sel[0]][0]:sel.length?'više opcija odjednom':'ništa';
+ ov.innerHTML=`<div class="box"><h2>${head}</h2><p>${txt}</p>
+ <div class="sum"><span>${m.name}</span><span>${WON?'stigao do '+m.goal:'pao posle '+Math.round(G.dist)+' m'}</span><span>${G.score} ${m.icon}</span></div>
+ <button class="go" id="cp">Kopiraj za drugare</button><button class="sec" id="again">Igraj ponovo</button><button class="sec" id="tm">Promeni ekipu</button>
+ <p class="keys">Na prave izbore 27. decembra idi peške, polako i u dobrim cipelama.</p></div>`;
+ $('again').onclick=()=>{ov.hidden=true;fresh(true);hud()};
+ $('tm').onclick=()=>{fresh(false);startScreen()};
+ $('cp').onclick=()=>{const t=`Igrao sam „Klizaj do kutije 27.12" kao ${m.name}: ${WON?'stigao sam do '+m.goal:'pao sam na ledu posle '+Math.round(G.dist)+' m'}, skupio ${G.score} ${m.icon} i na listiću zaokružio: ${choice}. ${head}! Putari i dalje nisu posuli so. Probaj i ti!`;
+  const ok=()=>say('Kopirano! Pošalji drugarima.'),no=()=>say('Kopiranje nije uspelo.');try{navigator.clipboard.writeText(t).then(ok,no)}catch(e){no()}};
+}
+/* ===== kontrole ===== */
+const K={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r'};
+addEventListener('keydown',e=>{if(K[e.key]){keys[K[e.key]]=1;e.preventDefault()}});
+addEventListener('keyup',e=>{if(K[e.key])keys[K[e.key]]=0});
+addEventListener('blur',()=>{keys.l=keys.r=0});
+for(const [id,k] of [['bl','l'],['br','r']]){const b=$(id);
+ b.onpointerdown=e=>{keys[k]=1;b.classList.add('on');b.setPointerCapture(e.pointerId)};
+ b.onpointerup=b.onpointercancel=()=>{keys[k]=0;b.classList.remove('on')};}
+let cp=null;
+cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();cp=e.clientX-r.left<W/2?'l':'r';keys[cp]=1;cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=cv.onpointercancel=()=>{if(cp)keys[cp]=0;cp=null};
+function boot(d){
+ if(d&&d.mode&&MODES[d.mode])mode=d.mode;if(d&&d.best)best=d.best;
+ window.claude?.hot?.snapshot?.(()=>({mode,best}));
+ fresh(false);hud();startScreen();requestAnimationFrame(loop);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
